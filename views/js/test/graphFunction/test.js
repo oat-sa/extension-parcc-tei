@@ -18,13 +18,15 @@
 
 
 define([
+    'require',
     'jquery',
     'lodash',
     'taoQtiItem/runner/qtiItemRunner',
     'taoQtiItem/portableElementRegistry/ciRegistry',
     'taoQtiItem/portableElementRegistry/provider/localManifestProvider',
+    'taoQtiItem/qtiCreator/model/variables/ResponseDeclaration',
     'json!parccTei/test/samples/graphFunction.json'
-], function ($, _, qtiItemRunner, ciRegistry, pciTestProvider, itemData){
+], function (require, $, _, qtiItemRunner, ciRegistry, pciTestProvider, ResponseDeclaration, itemData){
 
     'use strict';
 
@@ -148,6 +150,59 @@ define([
             })
             .init()
             .render($container, { state: state });
+    });
+
+    QUnit.test('axis range changes preserve eligible points', function(assert){
+        const done = assert.async();
+        var $container = $('#' + fixtureContainerId);
+        var $form = $('<div>').appendTo('#qunit-fixture');
+        var response = {record: [
+            {name: 'functionGraphType', base: {string: 'linear'}},
+            {name: 'points', base: {string: '0 3,4 8'}}
+        ]};
+
+        function fail(error){
+            assert.ok(false, String(error));
+            runner.clear();
+            done();
+        }
+
+        runner = qtiItemRunner('qti', itemData)
+            .on('render', function(){
+                var interaction = this._item.getInteractions()[0];
+                require(['graphFunctionInteraction/creator/widget/states/Question'], function(Question){
+                    var declaration = new ResponseDeclaration();
+                    interaction.getResponseDeclaration = function(){ return declaration; };
+                    interaction.prop('yAllowOuter', false);
+                    Question.prototype.initForm.call({widget: {element: interaction, $form}});
+
+                    var $xEnd = $form.find('[name=xEnd]');
+                    var grid = $container.find('svg')[0];
+                    $xEnd.one('change', function(){
+                        assert.strictEqual($container.find('svg')[0], grid, 'typing does not rebuild the grid');
+
+                        $xEnd.val('20')[0].dispatchEvent(new Event('change'));
+                        assert.strictEqual(interaction.prop('xEnd'), 20, 'the new range is applied');
+                        assert.deepEqual(interaction.getResponse(), response, 'expanding X keeps both points');
+                        $xEnd.parent().find('.inc').click();
+                        assert.equal(interaction.prop('xEnd'), 21, 'the spinner applies the new range');
+
+                        $form.find('[name=yStart]').val('-3')[0].dispatchEvent(new Event('change'));
+                        assert.deepEqual(interaction.getResponse(), response, 'both points fit the asymmetric Y range');
+                        var firstPointX = $container.find('circle[r="8"]').first().attr('cx');
+                        $form.find('[name=yEnd]').val('8')[0].dispatchEvent(new Event('change'));
+                        var $points = $container.find('circle[r="8"]');
+                        assert.equal($points.length, 1, 'the point on the forbidden border is removed');
+                        assert.equal($points.attr('cx'), firstPointX, 'the other point stays');
+                        assert.deepEqual(interaction.getResponse(), {base: null}, 'one point produces no graph response');
+                        runner.clear();
+                        done();
+                    }).val('2').trigger('keyup');
+                }, fail);
+            })
+            .on('error', fail)
+            .init()
+            .render($container, {state: {RESPONSE: response}});
     });
 
     QUnit.module('Visual test');
