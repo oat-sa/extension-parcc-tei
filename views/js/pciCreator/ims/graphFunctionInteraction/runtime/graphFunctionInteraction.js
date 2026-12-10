@@ -298,6 +298,7 @@ define([
                 //clear existing drawn elements (if any)
                 clearPlot();
                 clearPoint();
+                grid = null;
 
                 //create paper
                 paper = createCanvas($container, gridConfig);
@@ -426,7 +427,7 @@ define([
 
                 if (cartesian) {
                     xOnOuter = (x === self.gridConfig.x.start || x === self.gridConfig.x.end);
-                    yOnOuter = (y === self.gridConfig.y.start || y === self.gridConfig.y.end);
+                    yOnOuter = (-y === self.gridConfig.y.start || -y === self.gridConfig.y.end);
                 } else {
                     gridBBox = grid.getBBox();
                     snappedPoint = grid.snap(x, y);
@@ -607,6 +608,26 @@ define([
                 self.gridConfig = buildGridConfig(newRawConfig);
                 initGrid($container, self.gridConfig);
                 plotDefault();
+            });
+
+            self.on('axisRangeChange', function(newRawConfig){
+                var savedPoints = points.map(function(point){
+                    return point.getCartesianCoord();
+                });
+                self.config = newRawConfig;
+                self.gridConfig = buildGridConfig(newRawConfig);
+                initGrid($container, self.gridConfig);
+
+                var xAxis = self.gridConfig.x;
+                var yAxis = self.gridConfig.y;
+                savedPoints.forEach(function(point){
+                    // The grid stores Y bounds in canvas order.
+                    if(point.x >= xAxis.start && point.x <= xAxis.end &&
+                        point.y >= -yAxis.end && point.y <= -yAxis.start){
+                        addPoint(point.x, point.y, true);
+                    }
+                });
+                plot();
             });
 
             self.on('functionsChange', function(graphs){

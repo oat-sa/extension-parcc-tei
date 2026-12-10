@@ -113,12 +113,20 @@ define([
             updateCardinality : false,
             attrMethodNames : {set : 'prop', remove : 'removeProp'},
             callback : function(){
-                interaction.triggerPci('gridChange', [interaction.getProperties()]);
+                interaction.triggerPci('axisRangeChange', [interaction.getProperties()]);
             }
         };
 
-        var xAxisCallbacks = formElement.getMinMaxAttributeCallbacks('xStart', 'xEnd', options);
-        var yAxisCallbacks = formElement.getMinMaxAttributeCallbacks('yStart', 'yEnd', options);
+        var axisCallbacks = _.assign(
+            formElement.getMinMaxAttributeCallbacks('xStart', 'xEnd', options),
+            formElement.getMinMaxAttributeCallbacks('yStart', 'yEnd', options)
+        );
+
+        // Wait for the edit to be committed so partial input cannot discard points.
+        $form.find('[name=xStart], [name=xEnd], [name=yStart], [name=yEnd]').on('change', function(){
+            axisCallbacks[this.name].call(this, interaction, this.value, this.name);
+        });
+
         var changeCallbacks = {
             identifier : function(i, value){
                 response.id(value);
@@ -151,8 +159,6 @@ define([
             pointColor : graphConfigChangeCallback,
             innerLineWeight : graphConfigChangeCallback
         };
-        changeCallbacks = _.assign(changeCallbacks, xAxisCallbacks, yAxisCallbacks);
-
         formElement.setChangeCallbacks($form, interaction, changeCallbacks);
 
         //manually get array of checked graphs
@@ -168,6 +174,9 @@ define([
     };
 
     function graphGridChangeCallback(interaction, value, name){
+        if(String(interaction.prop(name)) === String(value)){
+            return;
+        }
         interaction.prop(name, value);
         interaction.triggerPci('gridChange', [interaction.getProperties()]);
     }
