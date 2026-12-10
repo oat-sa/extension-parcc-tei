@@ -122,10 +122,14 @@ define([
             formElement.getMinMaxAttributeCallbacks('yStart', 'yEnd', options)
         );
 
-        // Wait for the edit to be committed so partial input cannot discard points.
-        $form.find('[name=xStart], [name=xEnd], [name=yStart], [name=yEnd]').on('change', function(){
-            axisCallbacks[this.name].call(this, interaction, this.value, this.name);
-        });
+        $form.find('[name=xStart], [name=xEnd], [name=yStart], [name=yEnd]')
+            .on('change increment.incrementer decrement.incrementer', function(event){
+                // The incrementer also triggers change while the author is still typing.
+                if(event.type === 'change' && !event.originalEvent){
+                    return;
+                }
+                axisCallbacks[this.name].call(this, interaction, this.value, this.name);
+            });
 
         var changeCallbacks = {
             identifier : function(i, value){
